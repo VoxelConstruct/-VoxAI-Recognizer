@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>VoxAI Recognizer — Xếp khối, AI nhận diện, xuất link nền</title>
+<meta name="description" content="Game xếp khối 3D dùng vật lý thật: kiểm tra trọng tâm, tải trọng và sập đổ. AI nhận diện hình bạn xếp, tự điền vào chỗ trống, rồi xuất link nền động nhúng được vào bất kỳ trang web nào." />
+<meta name="theme-color" content="#05070f" />
+<link rel="icon" href="./public/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./src/styles/app.css" />
+</head>
+<body>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <div style="color:#93a1c4;font-size:13px">Đang khởi động VoxAI…</div>
+</div>
+
+<div id="stage"><canvas id="view"></canvas></div>
+
+<div class="app">
+
+  <!-- ===================================================== top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◧</div>
+      <div>
+        VoxAI Recognizer
+        <small>Block Construct Engine</small>
+      </div>
+    </div>
+
+    <button class="btn sm ghost mobile-toggle" id="toggle-left">☰ Công cụ</button>
+
+    <div class="stats">
+      <div class="stat"><b id="stat-blocks">0</b><span>Khối</span></div>
+      <div class="stat"><b id="stat-mass">0 kg</b><span>Khối lượng</span></div>
+      <div class="stat"><b id="stat-height">0 m</b><span>Chiều cao</span></div>
+      <div class="stat" id="stat-stability-wrap"><b id="stat-stability">100</b><span>Độ vững</span></div>
+      <div class="stat"><b id="stat-load">0 kg</b><span>Tải lớn nhất</span></div>
+    </div>
+
+    <button class="btn sm ghost mobile-toggle" id="toggle-right">AI ▸</button>
+  </header>
+
+  <!-- ================================================== left panel -->
+  <aside class="panel side left" id="panel-left">
+    <div class="panel-body">
+
+      <div class="group">
+        <h3>Công cụ</h3>
+        <div class="tool-grid" id="tools">
+          <button class="btn tool is-active" data-tool="build">Đặt khối<span class="k">B</span></button>
+          <button class="btn tool" data-tool="erase">Xoá khối<span class="k">E</span></button>
+          <button class="btn tool" data-tool="paint">Đổi chất<span class="k">P</span></button>
+          <button class="btn tool" data-tool="pick">Hút mẫu<span class="k">I</span></button>
+          <button class="btn tool" data-tool="column">Dựng cột<span class="k">C</span></button>
+          <button class="btn tool" data-tool="area">Tô vùng<span class="k">A</span></button>
+        </div>
+        <p class="hint" id="tool-hint">Bấm vào mặt khối để đặt khối mới. Giữ chuột và kéo để vẽ liên tục.</p>
+      </div>
+
+      <div class="group">
+        <h3>Vật liệu</h3>
+        <div class="palette" id="palette"></div>
+        <div class="material-facts" id="material-facts"></div>
+      </div>
+
+      <div class="group">
+        <h3>Cỡ bút</h3>
+        <div class="range">
+          <label>Bán kính <b id="brush-value">1</b></label>
+          <input type="range" id="brush" min="1" max="4" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="group">
+        <h3>Mô phỏng</h3>
+        <div class="range">
+          <label>Trọng lực <b id="gravity-value">9.81 m/s²</b></label>
+          <input type="range" id="gravity" min="0" max="25" step="0.1" value="9.81" />
+        </div>
+        <div class="range">
+          <label>Độ khắt khe kết cấu <b id="rigor-value">1.0×</b></label>
+          <input type="range" id="rigor" min="0.2" max="3" step="0.1" value="1" />
+        </div>
+        <label class="switch">Hiện bản đồ ứng suất <input type="checkbox" id="opt-stress" /></label>
+        <label class="switch">Hiện lưới nền <input type="checkbox" id="opt-grid" checked /></label>
+        <label class="switch">Tự kiểm tra khi xây <input type="checkbox" id="opt-live" checked /></label>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ================================================= centre spacer -->
+  <div></div>
+
+  <!-- ================================================= right panel -->
+  <aside class="panel side right" id="panel-right">
+    <div class="tabs">
+      <button class="tab is-active" data-tab="ai">AI nhận diện</button>
+      <button class="tab" data-tab="lib">Mẫu &amp; Thử thách</button>
+      <button class="tab" data-tab="share">Xuất nền</button>
+    </div>
+    <div class="panel-body">
+
+      <!-- ------------------------------------------------ AI tab -->
+      <section class="tabpane is-active" data-pane="ai">
+
+        <div class="verdict" id="verdict">
+          <div class="headline"><span class="icon">🧠</span><span id="verdict-name">Chưa có gì để đọc</span></div>
+          <div class="sub" id="verdict-sub">Xếp ít nhất 6 khối rồi bấm “Nhận diện”.</div>
+          <div class="bar" style="margin-top:9px"><i id="verdict-bar" style="width:0%"></i></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="btn-recognize">🧠 Nhận diện</button>
+          <button class="btn" id="btn-auto-recognize" title="Tự chạy nhận diện sau mỗi thay đổi">⟳ Tự động</button>
+        </div>
+
+        <div class="group">
+          <h3>Bảng xếp hạng khớp</h3>
+          <div id="matches"></div>
+        </div>
+
+        <div class="group">
+          <h3>Bóng chiếu AI đang đọc</h3>
+          <div class="views">
+            <div class="view-card"><canvas id="view-front" width="14" height="14"></canvas><span>Trước</span></div>
+            <div class="view-card"><canvas id="view-side" width="14" height="14"></canvas><span>Cạnh</span></div>
+            <div class="view-card"><canvas id="view-top" width="14" height="14"></canvas><span>Trên</span></div>
+          </div>
+          <p class="hint">AI chuẩn hoá công trình về lưới 14³ rồi so ba bóng chiếu này với thư viện mẫu, thử đủ 4 hướng xoay và ảnh gương.</p>
+        </div>
+
+        <div class="group">
+          <h3>Vì sao AI đoán vậy</h3>
+          <ul class="notes" id="notes"><li>Chưa có dữ liệu.</li></ul>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="group">
+          <h3>Tự điền chỗ trống</h3>
+          <select id="fill-mode"></select>
+          <p class="hint" id="fill-hint"></p>
+          <div class="btn-row">
+            <button class="btn" id="btn-fill-preview">👁 Xem trước</button>
+            <button class="btn primary" id="btn-fill-apply">✨ Điền vào</button>
+          </div>
+          <p class="hint" id="fill-report">Chưa có đề xuất nào.</p>
+        </div>
+
+      </section>
+
+      <!-- ------------------------------------------- library tab -->
+      <section class="tabpane" data-pane="lib">
+
+        <div class="mission" id="mission">
+          <div class="title"><span id="mission-icon">🎯</span><span id="mission-name">Chưa nhận thử thách</span></div>
+          <div class="meta" id="mission-meta">Chọn một mẫu bên dưới rồi bấm “Nhận thử thách” để xây lại nó mà không nhìn đáp án.</div>
+          <div class="score-ring">
+            <div class="num" id="mission-score">—</div>
+            <div class="lbl" id="mission-lbl">Điểm khớp<br />sẽ chấm khi bạn bấm “Chấm điểm”.</div>
+          </div>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn sm" id="btn-mission-start">🎯 Nhận thử thách</button>
+            <button class="btn sm" id="btn-mission-score">✅ Chấm điểm</button>
+            <button class="btn sm ghost" id="btn-mission-hint">💡 Gợi ý</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Thư viện mẫu (<span id="template-count">0</span>)</h3>
+          <div class="template-grid" id="template-grid"></div>
+        </div>
+
+        <div class="group">
+          <h3>Chèn mẫu đã chọn</h3>
+          <div class="range">
+            <label>Tỉ lệ <b id="insert-scale-value">1.0×</b></label>
+            <input type="range" id="insert-scale" min="0.4" max="2.5" step="0.1" value="1" />
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="btn-insert">➕ Chèn vào cảnh</button>
+            <button class="btn danger" id="btn-insert-replace">♻ Thay toàn bộ</button>
+          </div>
+          <p class="hint">Dùng mẫu làm điểm khởi đầu, xoá bớt vài khối rồi thử tính năng “tự điền chỗ trống”.</p>
+        </div>
+
+      </section>
+
+      <!-- --------------------------------------------- share tab -->
+      <section class="tabpane" data-pane="share">
+
+        <div class="group">
+          <h3>Giao diện nền</h3>
+          <select id="ex-theme"></select>
+          <select id="ex-motion"></select>
+          <p class="hint" id="ex-motion-hint"></p>
+        </div>
+
+        <div class="group">
+          <h3>Chuyển động</h3>
+          <div class="range">
+            <label>Tốc độ <b id="ex-speed-value">1.0×</b></label>
+            <input type="range" id="ex-speed" min="0" max="3" step="0.1" value="1" />
+          </div>
+          <div class="range">
+            <label>Khoảng cách camera <b id="ex-zoom-value">1.0×</b></label>
+            <input type="range" id="ex-zoom" min="0.5" max="2.5" step="0.05" value="1" />
+          </div>
+          <div class="range">
+            <label>Độ cao góc nhìn <b id="ex-tilt-value">0.42</b></label>
+            <input type="range" id="ex-tilt" min="0.05" max="1.2" step="0.01" value="0.42" />
+          </div>
+          <label class="switch">Hiệu ứng lắp ráp lúc mở <input type="checkbox" id="ex-assemble" checked /></label>
+          <label class="switch">Bụi sáng bay <input type="checkbox" id="ex-particles" checked /></label>
+          <label class="switch">Lưới nền <input type="checkbox" id="ex-grid" checked /></label>
+          <label class="switch">Nghiêng theo chuột <input type="checkbox" id="ex-parallax" checked /></label>
+          <label class="switch">Nền trong suốt <input type="checkbox" id="ex-transparent" /></label>
+        </div>
+
+        <div class="group">
+          <h3>Xem trước nền</h3>
+          <div class="preview-frame"><iframe id="ex-preview" title="Xem trước nền" loading="lazy"></iframe></div>
+          <div class="btn-row">
+            <button class="btn sm" id="btn-preview-refresh">⟳ Làm mới</button>
+            <button class="btn sm" id="btn-open-tab">↗ Mở tab mới</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Link nền</h3>
+          <div class="code-box" id="ex-link"></div>
+          <div class="size-note" id="ex-size"></div>
+          <button class="btn wide" id="btn-copy-link">📋 Chép link</button>
+        </div>
+
+        <div class="group">
+          <h3>Nhúng vào trang bất kỳ</h3>
+          <select id="ex-snippet-kind">
+            <option value="iframe">iframe nền toàn trang (HTML)</option>
+            <option value="css">iframe + CSS tách riêng</option>
+            <option value="react">Component React</option>
+            <option value="wp">Chèn nhanh (WordPress / Notion / Framer)</option>
+          </select>
+          <div class="code-box" id="ex-snippet"></div>
+          <button class="btn wide" id="btn-copy-snippet">📋 Chép mã nhúng</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="group">
+          <h3>Tệp &amp; ảnh</h3>
+          <div class="btn-row">
+            <button class="btn sm" id="btn-save">💾 Lưu máy</button>
+            <button class="btn sm" id="btn-load">📂 Mở lại</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn sm" id="btn-export-json">⬇ Tải .vox.json</button>
+            <button class="btn sm" id="btn-import-json">⬆ Nạp .vox.json</button>
+          </div>
+          <button class="btn wide" id="btn-png">🖼 Xuất ảnh PNG</button>
+          <input type="file" id="file-input" accept=".json,.voxjson,application/json" hidden />
+        </div>
+
+      </section>
+
+    </div>
+  </aside>
+
+  <!-- ================================================ bottom bar -->
+  <footer class="bottombar">
+    <button class="btn" id="btn-play" title="Space">▶ Chạy vật lý</button>
+    <button class="btn" id="btn-step" title="Mô phỏng 1 bước">⏭ Bước</button>
+    <button class="btn" id="btn-check">🔍 Kiểm tra kết cấu</button>
+    <div class="divider" style="width:1px;height:22px;background:var(--panel-edge)"></div>
+    <button class="btn" id="btn-undo" title="Ctrl+Z">↶</button>
+    <button class="btn" id="btn-redo" title="Ctrl+Shift+Z">↷</button>
+    <button class="btn" id="btn-focus" title="F">🎯 Canh khung</button>
+    <button class="btn danger" id="btn-clear">🗑 Xoá hết</button>
+    <div class="spacer"></div>
+    <div class="readout" id="readout">—</div>
+  </footer>
+
+</div>
+
+<div id="toast"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

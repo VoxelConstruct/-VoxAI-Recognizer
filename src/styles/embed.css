@@ -1,0 +1,69 @@
+/* ==========================================================================
+   VoxAI Recognizer - embeddable background
+   Deliberately tiny: no chrome, no fonts to load, nothing that can steal
+   focus or scroll from the host page.
+   ========================================================================== */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #05070f;
+}
+
+body.transparent { background: transparent; }
+
+#backdrop {
+  position: fixed;
+  inset: 0;
+  transition: background 0.6s ease;
+  z-index: 0;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+#fade {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #05070f;
+  transition: opacity 0.9s ease;
+  pointer-events: none;
+}
+
+#fade.gone { opacity: 0; }
+
+#error {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: #93a1c4;
+  font: 500 14px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+#error.show { display: grid; }
+
+#error code {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #64708f;
+  word-break: break-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #fade { transition: none; }
+}

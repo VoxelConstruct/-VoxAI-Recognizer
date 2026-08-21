@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>VoxAI Background</title>
+<meta name="description" content="Nền động 3D sinh từ VoxAI Recognizer — toàn bộ cảnh nằm trong đường link, không cần máy chủ." />
+<meta name="robots" content="noindex" />
+<meta name="color-scheme" content="dark light" />
+<link rel="icon" href="./public/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="./src/styles/embed.css" />
+</head>
+<body>
+  <div id="backdrop"></div>
+  <canvas id="scene"></canvas>
+  <div id="fade"></div>
+  <div id="error">
+    <div>
+      Không đọc được cảnh trong đường link.
+      <code id="error-detail"></code>
+    </div>
+  </div>
+  <script type="module" src="./src/embed.js"></script>
+</body>
+</html>
